@@ -76,7 +76,8 @@ public sealed partial class Compressor
                 images.Add(new PdfImage { Xref = xref, Page = use.page, Ladder = ladder });
             }
 
-            // Lossless PDF stream cleanup also removes unreachable objects and compresses object streams.
+            // Save a cleaned baseline. Candidate xrefs are always applied to a fresh source document below,
+            // because garbage collection compacts xref numbers.
             doc.Save(temp, garbage: 3, deflate: 1, deflateImages: 1, deflateFonts: 1, useObjstms: 1);
             long baseline = new System.IO.FileInfo(temp).Length;
             progress?.Report(new(12, "无损优化完成…"));
@@ -113,20 +114,31 @@ public sealed partial class Compressor
                 int[] chosen = allocator.Slots;
                 int deepest = chosen.Length == 0 ? 0 : chosen.Max();
 
-                while (true)
+                void ApplyAndSave()
                 {
-                    cancel.ThrowIfCancellationRequested();
+                    using var candidate = new Document(srcPath);
                     for (int i = 0; i < images.Count; i++)
                     {
                         var image = images[i];
                         if (!image.Ladder.PrepFailed && !image.Ladder.IsUnsupported)
-                            doc[image.Page].ReplaceImage(image.Xref, stream: image.Ladder.TierBytes(chosen[i]));
+                            candidate[image.Page].ReplaceImage(image.Xref, stream: image.Ladder.TierBytes(chosen[i]));
                     }
-                    doc.Save(temp, garbage: 3, deflate: 1, deflateImages: 1, deflateFonts: 1, useObjstms: 1);
-                    long actual = new System.IO.FileInfo(temp).Length;
-                    if (actual <= opt.TargetBytes || !allocator.Advance()) break;
+                    candidate.Save(temp, garbage: 3, deflate: 1, deflateImages: 1, deflateFonts: 1, useObjstms: 1);
+                }
+
+                ApplyAndSave();
+                long actual = new System.IO.FileInfo(temp).Length;
+                while (actual > opt.TargetBytes)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    allocator.Calibrate(actual);
+                    bool advanced = false;
+                    while (allocator.Estimate > opt.TargetBytes && allocator.Advance()) advanced = true;
+                    if (!advanced) break;
                     chosen = allocator.Slots;
                     deepest = chosen.Length == 0 ? deepest : chosen.Max();
+                    ApplyAndSave();
+                    actual = new System.IO.FileInfo(temp).Length;
                 }
                 if (deepest > 0) report.Actions.Add($"PDF 图片档位：已按页面显示尺寸与质量收益分配（最深档 {deepest}）");
             }
@@ -161,7 +173,11 @@ public sealed partial class Compressor
         {
             doc?.Close();
             foreach (var image in imagesForCleanup) image.Dispose();
-            if (File.Exists(temp)) File.Delete(temp);
+            if (File.Exists(temp))
+            {
+                try { File.Delete(temp); }
+                catch (IOException) { /* Preserve the original compression error if MuPDF still owns the temp handle. */ }
+            }
         }
     }
 }
