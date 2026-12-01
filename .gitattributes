@@ -1,0 +1,35 @@
+# 统一行尾：仓库内一律 LF，检出也用 LF（跨 Windows/Linux/CI 才不会整文件 diff）
+* text=auto eol=lf
+
+# 二进制资源必须原样保存，禁止任何换行转换
+*.docx binary
+*.dotx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.emf binary
+*.wmf binary
+*.dll binary
+*.exe binary
+*.pdb binary
+
+# Windows 批处理对 LF 敏感（label/goto 可能失效），保持 CRLF
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# .NET / 文本源文件显式声明，避免被 text=auto 的启发式误判
+*.cs   text eol=lf
+*.csproj text eol=lf
+*.sln  text eol=crlf
+*.xaml text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.xml  text eol=lf
+*.ps1  text eol=lf
