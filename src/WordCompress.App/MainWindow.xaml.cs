@@ -46,7 +46,7 @@ public partial class MainWindow : Window
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Filter = "Word 文档 (*.docx)|*.docx",
+            Filter = "支持的文档 (*.docx;*.pdf)|*.docx;*.pdf|Word 文档 (*.docx)|*.docx|PDF 文档 (*.pdf)|*.pdf",
             Multiselect = true
         };
         if (dlg.ShowDialog() == true) AddFiles(dlg.FileNames);
@@ -56,7 +56,9 @@ public partial class MainWindow : Window
     {
         foreach (var f in files)
         {
-            if (!f.EndsWith(".docx", StringComparison.OrdinalIgnoreCase)) continue;
+            string ext = Path.GetExtension(f);
+            if (!ext.Equals(".docx", StringComparison.OrdinalIgnoreCase)
+                && !ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase)) continue;
             if (!File.Exists(f)) continue;
             if (_rows.Any(r => r.Path.Equals(f, StringComparison.OrdinalIgnoreCase))) continue;
             var len = new FileInfo(f).Length;
@@ -75,7 +77,7 @@ public partial class MainWindow : Window
 
     private async void Start_Click(object sender, RoutedEventArgs e)
     {
-        if (_rows.Count == 0) { MessageBox.Show(this, "请先添加 docx 文件", "提示"); return; }
+        if (_rows.Count == 0) { MessageBox.Show(this, "请先添加 docx 或 PDF 文件", "提示"); return; }
         long target = ParseTarget();
         if (target < 0) { MessageBox.Show(this, "目标大小格式不正确（数字，单位 MB 或 KB）", "提示"); return; }
         if (!TryParsePct(out int pct))
@@ -133,10 +135,12 @@ public partial class MainWindow : Window
                     Dispatcher.Invoke(() =>
                     {
                         row.ResultText = Human(rep.FinalBytes);
+                        string warning = rep.Warnings.Count > 0
+                            ? "（" + ShortErr(new InvalidOperationException(rep.Warnings[0])) + "）"
+                            : "";
                         // 完成态的 100% 是进度，压缩比例单独写成"压至NN%"，避免两者混淆
                         row.Status = rep.TargetMet
-                            ? $"100% 完成，压至{RatioPct(rep.FinalBytes, rep.OriginalBytes)}" +
-                              (rep.Warnings.Count > 0 ? "（有警告）" : "")
+                            ? $"100% 完成，压至{RatioPct(rep.FinalBytes, rep.OriginalBytes)}" + warning
                             : $"100% 未达标，最小约 {Human(rep.MinimalReachableBytes)}";
                         Progress.Value = (i + 1) * 100.0 / work.Count;
                     });
@@ -207,10 +211,10 @@ public partial class MainWindow : Window
     {
         string dir = Path.GetDirectoryName(src) ?? "";
         string name = Path.GetFileNameWithoutExtension(src);
-        string candidate = Path.Combine(dir, name + "_compressed.docx");
+        string candidate = Path.Combine(dir, name + "_compressed" + Path.GetExtension(src));
         int i = 2;
         while (File.Exists(candidate))
-            candidate = Path.Combine(dir, $"{name}_compressed{i++}.docx");
+            candidate = Path.Combine(dir, $"{name}_compressed{i++}{Path.GetExtension(src)}");
         return candidate;
     }
 

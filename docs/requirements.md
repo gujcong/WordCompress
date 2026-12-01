@@ -7,12 +7,13 @@
 
 ## 1. 产品目标
 
-Windows 桌面程序，把 `.docx` 压缩到用户指定的目标大小以内，并尽量接近该目标。
+Windows 桌面程序，把 `.docx` 或 `.pdf` 压缩到用户指定的目标大小以内，并尽量接近该目标。
 
 - 支持拖拽/多选批量处理，逐个文件显示进度百分比，取消需在约 1 秒内响应。
-- 输出写在源文件同目录，命名 `<原名>_compressed.docx`，重名自动追加序号。
+- 输出写在源文件同目录，命名 `<原名>_compressed.<原扩展名>`，重名自动追加序号。
 - 技术形态：.NET 8 / WPF（`net8.0-windows`）+ 纯逻辑 Core（`net8.0`）+ 烟雾测试工程。
-- 依赖：`SixLabors.ImageSharp` 3.1.11、`SixLabors.ImageSharp.Web` 3.2.0、`MozJpegSharp` 3.0.8（含原生 `turbojpeg.dll`，默认关闭）。
+- 依赖：`SixLabors.ImageSharp` 3.1.11、`SixLabors.ImageSharp.Web` 3.2.0、`MozJpegSharp` 3.0.8（含原生 `turbojpeg.dll`，默认关闭）、`MuPDF.NET` 4.1.1（PDF 对象处理）。
+- MuPDF.NET 按 Artifex Community License 用于个人非商业场景；商业用途必须另行取得 Artifex 商业授权。
 
 ---
 
@@ -23,6 +24,15 @@ Windows 桌面程序，把 `.docx` 压缩到用户指定的目标大小以内，
 3. **所有 OPC 解析必须容忍非规范输入**：真实标书里有单引号属性、指向不存在部件的关系。任何媒体改名都必须同步所有 `.rels`，否则图片在 Word 里静默消失。
 4. **不考虑动图**（用户明确说明文档中不会存在）：APNG/GIF 动图保护路径已按指示删除，不要擅自加回。
 5. **资源占用自适应**：图间并行度按运行时可用物理内存计算，不接受写死核数。
+6. **PDF 内容保留**：只替换 PDF 嵌入图像对象并清理/重压缩对象流；不把页面栅格化。输出前核对页数与逐页文本。
+
+### PDF 支持范围
+
+- 以 MuPDF.NET 读取页面上实际绘制的图片和边界框，xref 相同的共享图像取最大显示宽度作为档位几何基准。
+- 复用第 0–3 步的无损清理、版面归一、保护地板、质量梯和逐图分配；PDF 不使用 WebP，不对子集化 PDF 字体。
+- 当前仅替换 MuPDF 能提取且 ImageSharp 能解码的 JPEG、PNG、BMP、TIFF 图片对象。行内图片（无 xref）、带独立 `/SMask` 透明蒙版的图像、JPX/JBIG2 等未支持编码均原样保留。
+- 保存 PDF 副本会使已有数字签名失效。加密/需密码的文件目前不支持。
+- 目标大小无法达成时，报告实际最小结果；不可处理的对象不强制破坏或栅格化。
 
 ---
 
@@ -211,6 +221,7 @@ dotnet publish src/WordCompress.App -c Release --self-contained false -o publish
 | 文件 | 职责 |
 |---|---|
 | `src/WordCompress.Core/Compressor.cs` | 管线编排、质量梯与 `DisplayLadder`、档位搜索、达标判定与提示 |
+| `src/WordCompress.Core/PdfCompressor.cs` | MuPDF.NET PDF 清理、页面图像几何、图像替换与逐页文本校验 |
 | `src/WordCompress.Core/ImageLadder.cs` | `MediaImage` 档位与编码、版面几何（`BaseWidth`/`SizeProtected`/`DownscaleTargetW`）、`TierCost`、内容分类、`SlotLayout`、`ImagePerf`/`ImageMemory` |
 | `src/WordCompress.Core/ReferenceGraph.cs` | `.rels` 解析、部件可达性、**`MediaDisplaySizes`（版面尺寸）**、`ContentWidthPx`（版心） |
 | `src/WordCompress.Core/TierAllocator.cs` | 逐图档位贪心分配 + `Trim` + `Calibrate` |

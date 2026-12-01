@@ -14,7 +14,7 @@ public sealed partial class Compressor
     /// <summary>版面比例梯：从 1.0（正好是该图在页面上的显示宽度）铺到保护下限 MinDisplayPct%。
     /// 越过下限的档只留给照片类兜底（<c>photoOnlyFrom</c> 之后的下标），图形类在 Prep 阶段根本不编这些档，
     /// 所以"截图不会被缩到看不清"是结构保证，不是分配器的自觉。</summary>
-    private static (double[] factors, int photoOnlyFrom) DisplayLadder(int minPct)
+    internal static (double[] factors, int photoOnlyFrom) DisplayLadder(int minPct)
     {
         double floor = Math.Clamp(minPct, 10, 100) / 100.0;
         var list = new List<double>();
@@ -45,6 +45,9 @@ public sealed partial class Compressor
     public CompressReport CompressFile(string srcPath, string? dstPath, CompressOptions opt,
         IProgress<CompressProgress>? progress = null, CancellationToken cancel = default)
     {
+        if (Path.GetExtension(srcPath).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            return CompressPdf(srcPath, dstPath, opt, progress, cancel);
+
         var report = new CompressReport { OriginalBytes = new FileInfo(srcPath).Length };
         optProtected = opt.AllowDownscale ? opt.MinDisplayPct : 0;
         var srcBytes = File.ReadAllBytes(srcPath);
@@ -440,7 +443,7 @@ public sealed partial class Compressor
     {
         string dir = Path.GetDirectoryName(src) ?? "";
         string name = Path.GetFileNameWithoutExtension(src);
-        return Path.Combine(dir, name + "_compressed.docx");
+        return Path.Combine(dir, name + "_compressed" + Path.GetExtension(src));
     }
 
     private void WriteOut(string path, byte[] data, CompressReport report,

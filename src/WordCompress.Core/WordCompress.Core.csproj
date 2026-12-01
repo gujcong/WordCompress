@@ -14,6 +14,8 @@
     <!-- MozJPEG（原生 turbojpeg，win-x64/x86 随包输出）：同体积下亮度与色度 SSIM 均优于 ImageSharp，
          同质量下小 27-39%。加载失败时 JPEG 编码自动退回 ImageSharp。 -->
     <PackageReference Include="MozJpegSharp" Version="3.0.8" />
+    <!-- 个人非商业 PDF 图像对象编辑；商业分发前必须取得 Artifex 商业许可。 -->
+    <PackageReference Include="MuPDF.NET" Version="4.1.1" />
   </ItemGroup>
 
 </Project>

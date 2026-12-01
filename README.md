@@ -1,6 +1,6 @@
-# WordCompress · Word 文档压缩工具
+# WordCompress · Word / PDF 文档压缩工具
 
-把 `.docx` 压缩到指定大小以内的 Windows 桌面程序，**保证文档内容不变、透明图片的透明不被破坏**。
+把 `.docx` 或 `.pdf` 压缩到指定大小以内的 Windows 桌面程序，**保留文档文字和结构，并保护透明图片**。
 
 面向的场景是投标文件、商务标书这类"图片很多很大、必须压到邮件附件限制以内，但图片和文字都必须还能看清"的文档。
 
@@ -29,6 +29,7 @@
 
 - 构建：.NET 8 SDK（Windows）
 - 运行：Windows 10/11 x64；用自包含包时**不需要**装 .NET
+- PDF 支持由 MuPDF.NET 4.1.1 提供，按 Artifex Community License 仅限个人/非商业使用；商业用途需另行取得授权。
 
 ## 构建与运行
 
@@ -67,11 +68,13 @@ dotnet publish src/WordCompress.App -c Release --self-contained false -o publish
 
 ## 使用
 
-1. 「添加 docx 文件…」或直接拖文件进窗口，支持批量。
+1. 「添加文档…」选择 `.docx` / `.pdf`，或直接拖文件进窗口，支持批量。
 2. 填「压缩到不超过」的目标大小（MB/KB；留空或 0 = 只做无损优化）。
 3. 按需调整「图片不小于页面显示尺寸的 __%」——越大越清晰但越难达标。
 4. 点「开始压缩」，逐个文件显示进度百分比，可随时取消。
-5. 输出写在源文件同目录，命名 `<原名>_compressed.docx`，重名自动追加序号。
+5. 输出写在源文件同目录，命名 `<原名>_compressed.<原扩展名>`，重名自动追加序号。
+
+PDF 采用对象级压缩：清理未引用对象并压缩流，再提取可处理的嵌入图片，按图片在页面上的最大显示宽度套用保护下限和质量档。文字、矢量绘图和页面结构保留，输出前逐页核对文本与页数。PDF 图片格式不支持 WebP，因此该选项仅作用于 DOCX。带独立透明蒙版的图片、行内图片和不支持解码的图像对象保留原样；PDF 中若含数字签名，保存修改后的副本会使原签名失效。
 
 选项说明：
 
@@ -87,6 +90,7 @@ dotnet publish src/WordCompress.App -c Release --self-contained false -o publish
 - **保护下限优先于目标大小。** 守住 60% 下限时，68MB 语料最小只能到约 3.56MB，压不进 3MB 目标——此时会明确提示是保护值挡住了，而不是静默超标或谎报达标。
 - **透明图片被缩放时，alpha 边缘会被插值。** 不会把透明合成到背景上、也没有像素从全透明直接跳到不透明（实测最大单像素变化 ΔA=22），但确实存在少量"全透明 → 极淡不透明"的边缘羽化。严格逐字节一致的 alpha 只在图片尺寸未变时成立。
 - MozJPEG 已接入但默认关闭：单图微基准更强，整包实测却是用亮度收益和约 6 倍耗时换色度收益，不划算。
+- PDF 压缩不会做 PDF 字体子集化；无法安全修改的图像对象会原样保留，因此可能达不到目标大小。数字签名在任何 PDF 保存修改后都会失效。
 
 ---
 
@@ -99,6 +103,7 @@ dotnet publish src/WordCompress.App -c Release --self-contained false -o publish
 ```
 src/WordCompress.Core/    压缩逻辑（不依赖 UI）
   Compressor.cs           管线编排、档位表构建、达标判定
+  PdfCompressor.cs        PDF 对象清理、图片替换和文本校验（MuPDF.NET）
   ImageLadder.cs          版面几何、档位编码、内容分类、代价函数
   ReferenceGraph.cs       .rels 解析、版面显示尺寸提取
   TierAllocator.cs        逐图档位分配
