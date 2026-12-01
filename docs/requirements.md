@@ -171,7 +171,42 @@ Windows 桌面程序，把 `.docx` 压缩到用户指定的目标大小以内，
 
 ---
 
-## 10. 代码地图
+## 10. 打包与分发
+
+### 推荐：自包含单文件（目标机不需要装 .NET）
+
+```
+dotnet publish src/WordCompress.App -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish/win-x64
+```
+
+实测产物：`publish/win-x64/WordCompress.App.exe` **84,164,317 B（约 81MB）**，另有 2 个 `.pdb`（调试符号，**分发时删掉**，会泄露源码结构）。已验证双击即可启动（950x700 主窗口、5 个按钮），机器上没装 .NET 8 也能跑。
+
+要点：
+- `IncludeNativeLibrariesForSelfExtract=true` **必须加**——MozJpegSharp 的原生 `turbojpeg.dll` / `vcruntime140.dll` 在 `runtimes/` 下，不加就不会进单文件，运行时 P/Invoke 直接失败（MozJPEG 会静默回退到 ImageSharp，功能不坏但你以为开了其实没开）。
+- 单文件首次运行会把原生库解包到 `%TEMP%\.net\WordCompress.App\`，属正常行为，不是残留垃圾。
+- 32 位系统改 `-r win-x86`；要一份包兼容两者就分别发两个 exe，别用 `AnyCPU`（WPF 自包含不支持）。
+- 想减小体积可以把 `ImagePerf.UseMozJpeg` 默认关掉的同时移除 `MozJpegSharp` 包引用，能省约 2MB 原生库——但目前它已默认关闭且随时可开，留着更灵活。
+
+### 备选：依赖框架（体积小，但要装运行时）
+
+```
+dotnet publish src/WordCompress.App -c Release --self-contained false -o publish/fd
+```
+
+实测 **6.9MB、7 个文件**（exe 仅 151KB + 6 个 dll）。代价是目标机必须装 **.NET 8 Windows Desktop Runtime**（注意是 Desktop 运行时，普通 ASP.NET/Core 运行时跑不了 WPF）。适合内部机器已经装过、或者要反复更新换版本的场景——升级只换 6.9MB，不用重下 81MB。
+
+### 分发时必须提醒对方的两件事
+
+1. **没有代码签名 → SmartScreen 拦截。** 未签名的 exe 在 Windows 10/11 上会弹"Windows 已保护你的电脑"，需要点"更多信息 → 仍要运行"。这是缺签名的正常表现，不是文件有问题；**务必在发给别人时说清楚，否则对方会以为中了病毒**。要彻底消除需要代码签名证书（OV 或 EV），属外部采购，本项目当前没有。
+2. **首次启动会被杀软/EDR 扫描**，单文件解包行为有时会触发额外关注；如果公司环境有终端管控，建议改用依赖框架版（多文件、不解包）通常更顺。
+
+> 打好的 `publish/` 已在 `.gitignore` 里，不要提交进仓库。
+
+---
+
+## 11. 代码地图
 
 | 文件 | 职责 |
 |---|---|
@@ -187,7 +222,7 @@ Windows 桌面程序，把 `.docx` 压缩到用户指定的目标大小以内，
 
 ---
 
-## 11. 其它
+## 12. 其它
 
 - **仓库根目录有 3 个我的残留文件**：`mj.json`、`s.json`、`search.json`（NuGet 查询的空/失败输出），以及 `35kv商务文件.docx`（基准语料，**不要删**）。前三个可以随手删掉，本次因权限层拦截未能删除。
 - **本文与自动记忆的关系**：`~/.qoder-cn/projects/.../memory/` 下的四份记忆卡片记录了同样的结论与更细的踩坑过程。两者若冲突，**以本文为准并同步更新本文**；记忆卡片可能停留在某次实验当时的状态。
