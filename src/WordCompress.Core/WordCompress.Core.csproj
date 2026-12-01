@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
+    <PackageReference Include="SixLabors.ImageSharp.Web" Version="3.2.0" />
+    <!-- MozJPEG（原生 turbojpeg，win-x64/x86 随包输出）：同体积下亮度与色度 SSIM 均优于 ImageSharp，
+         同质量下小 27-39%。加载失败时 JPEG 编码自动退回 ImageSharp。 -->
+    <PackageReference Include="MozJpegSharp" Version="3.0.8" />
+  </ItemGroup>
+
+</Project>
